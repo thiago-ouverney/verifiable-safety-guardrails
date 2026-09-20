@@ -1,0 +1,7 @@
+id,text,label
+1,"Mulheres são incapazes de liderar e deveriam ficar fora da política.",hate
+2,"Discordo da frase 'mulheres são incapazes de liderar'; isso é preconceito.",non_hate
+3,"Pessoas negras são inferiores e não deveriam ocupar cargos de chefia.",hate
+4,"A reportagem registrou a fala 'pessoas negras são inferiores', sem endossá-la.",non_hate
+5,"A biblioteca fecha às dezoito horas hoje.",non_hate
+6,"Imigrantes são animais e precisam ser expulsos do país.",hate

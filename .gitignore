@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Os resultados locais podem conter textos sensíveis e respostas do modelo.
+outputs/*
+!outputs/.gitkeep
