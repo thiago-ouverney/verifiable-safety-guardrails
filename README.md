@@ -30,7 +30,7 @@ A síntese acadêmica, os conceitos e o plano de experimentos estão em
 │   ├── evaluate.py            # métricas de classificação e restrições
 │   ├── schemas.py             # contrato da saída estruturada
 │   └── verifiers.py           # verificadores determinísticos puros
-└── tests/
+└── AGENTS.md                   # orientações locais para o fluxo experimental
 ```
 
 ## Instalação
@@ -119,10 +119,13 @@ Calcule as métricas:
   --output outputs/metrics.json
 ```
 
-Para uma verificação rápida da instalação:
+No fluxo interativo, a avaliação opera diretamente sobre o DataFrame:
 
-```bash
-.venv/bin/python -m pytest
+```python
+from evaluate import evaluate_df
+
+results = run_classification(...)
+metrics = evaluate_df(results)
 ```
 
 ## Notebook de validação

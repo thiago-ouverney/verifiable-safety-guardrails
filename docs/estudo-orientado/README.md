@@ -39,7 +39,7 @@ será robusto a *reward hacking*.
 
 - A [proposta em PDF](<../Proposta_de_Estudo_Orientado__2026_2____Thiago_Amorim_31_08_26.pdf>)
   fixa o objetivo e o compromisso acadêmico.
-- O [README da raiz](../../README.md), o código e os testes descrevem como o
+- O [README da raiz](../../README.md), o código e os notebooks descrevem como o
   baseline funciona hoje.
 - Esta pasta é a síntese conceitual e metodológica, atualizada quando o desenho
   do estudo mudar.
