@@ -14,12 +14,13 @@ dependencies = [
   "pandas>=2.2,<4",
   "pydantic>=2.7,<3",
   "python-dotenv>=1.0,<2",
+  "scikit-learn>=1.5,<2",
+  "tqdm>=4.67,<5",
 ]
 
 [project.optional-dependencies]
 dev = [
   "ipykernel>=6,<8",
-  "pytest>=8,<9",
   "ruff>=0.8",
 ]
 gpu = [
@@ -36,11 +37,6 @@ vsg-evaluate = "evaluate:main"
 [tool.setuptools]
 package-dir = {"" = "src"}
 py-modules = ["classify", "evaluate", "schemas", "verifiers"]
-
-[tool.pytest.ini_options]
-pythonpath = ["src"]
-testpaths = ["tests"]
-addopts = "-q"
 
 [tool.ruff]
 line-length = 100

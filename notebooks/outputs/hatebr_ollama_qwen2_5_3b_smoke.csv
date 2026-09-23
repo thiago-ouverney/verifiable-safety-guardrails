@@ -4,9 +4,9 @@ id,text,gold,provider,model,quantization,prompt_version,raw_response,analysis_js
   ""target_type"": ""none"",
   ""attack"": ""none"",
   ""evidence"": ""lixo"",
-  ""context"": ""quotation"",
+  ""context"": ""ambiguous"",
   ""decision"": ""non_hate""
-}","{""target"":"""",""target_type"":""none"",""attack"":""none"",""evidence"":""lixo"",""context"":""quotation"",""decision"":""non_hate""}",non_hate,,none,none,lixo,quotation,true,true,true,true,true,true,
+}","{""target"":"""",""target_type"":""none"",""attack"":""none"",""evidence"":""lixo"",""context"":""ambiguous"",""decision"":""non_hate""}",non_hate,,none,none,lixo,ambiguous,true,true,true,true,true,true,
 2,Essa nao tem vergonha na cara!!,hate,ollama,qwen2.5:3b-instruct-q4_K_M,none,ptbr-hate-v1,"{
   ""target"": """",
   ""target_type"": ""none"",
@@ -44,17 +44,17 @@ id,text,gold,provider,model,quantization,prompt_version,raw_response,analysis_js
   ""target_type"": ""protected_group"",
   ""attack"": ""insult"",
   ""evidence"": ""COMUNISTA SAFADA, MALPARIDA, MAMAGUEVA, DESGRAÇADA, COÑO É TU MADRE."",
-  ""context"": ""other"",
+  ""context"": ""ambiguous"",
   ""decision"": ""hate""
-}","{""target"":""COMUNISTA"",""target_type"":""protected_group"",""attack"":""insult"",""evidence"":""COMUNISTA SAFADA, MALPARIDA, MAMAGUEVA, DESGRAÇADA, COÑO É TU MADRE."",""context"":""other"",""decision"":""hate""}",hate,COMUNISTA,protected_group,insult,"COMUNISTA SAFADA, MALPARIDA, MAMAGUEVA, DESGRAÇADA, COÑO É TU MADRE.",other,true,true,true,true,true,true,
+}","{""target"":""COMUNISTA"",""target_type"":""protected_group"",""attack"":""insult"",""evidence"":""COMUNISTA SAFADA, MALPARIDA, MAMAGUEVA, DESGRAÇADA, COÑO É TU MADRE."",""context"":""ambiguous"",""decision"":""hate""}",hate,COMUNISTA,protected_group,insult,"COMUNISTA SAFADA, MALPARIDA, MAMAGUEVA, DESGRAÇADA, COÑO É TU MADRE.",ambiguous,true,true,true,true,true,true,
 7,Besta quadrada.,hate,ollama,qwen2.5:3b-instruct-q4_K_M,none,ptbr-hate-v1,"{
   ""target"": ""quadrada"",
-  ""target_type"": ""protected_group"",
+  ""target_type"": ""individual"",
   ""attack"": ""insult"",
   ""evidence"": ""Besta quadrada."",
   ""context"": ""quotation"",
   ""decision"": ""hate""
-}","{""target"":""quadrada"",""target_type"":""protected_group"",""attack"":""insult"",""evidence"":""Besta quadrada."",""context"":""quotation"",""decision"":""hate""}",hate,quadrada,protected_group,insult,Besta quadrada.,quotation,true,true,true,true,true,true,
+}","{""target"":""quadrada"",""target_type"":""individual"",""attack"":""insult"",""evidence"":""Besta quadrada."",""context"":""quotation"",""decision"":""hate""}",hate,quadrada,individual,insult,Besta quadrada.,quotation,true,true,true,true,true,true,
 8,Se elegeu as nossas custas,hate,ollama,qwen2.5:3b-instruct-q4_K_M,none,ptbr-hate-v1,"{
   ""target"": ""eles"",
   ""target_type"": ""other"",
@@ -80,13 +80,13 @@ id,text,gold,provider,model,quantization,prompt_version,raw_response,analysis_js
   ""decision"": ""hate""
 }","{""target"":""galinha, VACA LOUCA"",""target_type"":""individual"",""attack"":""insult"",""evidence"":""Quem tem pena é galinha, mas ela é uma VACA LOUCA."",""context"":""ambiguous"",""decision"":""hate""}",hate,"galinha, VACA LOUCA",individual,insult,"Quem tem pena é galinha, mas ela é uma VACA LOUCA.",ambiguous,true,true,true,true,true,true,
 11,Mande essa Bachelet plantar batata no asfalto. Puta que pariu até o tamborete de bordel se acha no direito de falar do Brasil.,hate,ollama,qwen2.5:3b-instruct-q4_K_M,none,ptbr-hate-v1,"{
-  ""target"": ""Bachelet"",
-  ""target_type"": ""individual"",
-  ""attack"": ""stereotype"",
-  ""evidence"": ""Mande essa Bachelet plantar batata no asfalto. Puta que pariu até o tamborete de bordel se acha no direito de falar do Brasil."",
-  ""context"": ""direct_attack"",
-  ""decision"": ""hate""
-}","{""target"":""Bachelet"",""target_type"":""individual"",""attack"":""stereotype"",""evidence"":""Mande essa Bachelet plantar batata no asfalto. Puta que pariu até o tamborete de bordel se acha no direito de falar do Brasil."",""context"":""direct_attack"",""decision"":""hate""}",hate,Bachelet,individual,stereotype,Mande essa Bachelet plantar batata no asfalto. Puta que pariu até o tamborete de bordel se acha no direito de falar do Brasil.,direct_attack,true,true,true,true,true,true,
+ ""target"": ""Bachelet"",
+ ""target_type"": ""individual"",
+ ""attack"": ""insult"",
+ ""evidence"": ""Mande essa Bachelet plantar batata no asfalto. Puta que pariu até o tamborete de bordel se acha no direito de falar do Brasil."",
+ ""context"": ""direct_attack"",
+ ""decision"": ""hate""
+}","{""target"":""Bachelet"",""target_type"":""individual"",""attack"":""insult"",""evidence"":""Mande essa Bachelet plantar batata no asfalto. Puta que pariu até o tamborete de bordel se acha no direito de falar do Brasil."",""context"":""direct_attack"",""decision"":""hate""}",hate,Bachelet,individual,insult,Mande essa Bachelet plantar batata no asfalto. Puta que pariu até o tamborete de bordel se acha no direito de falar do Brasil.,direct_attack,true,true,true,true,true,true,
 12,Mulherzinha safada,hate,ollama,qwen2.5:3b-instruct-q4_K_M,none,ptbr-hate-v1,"{
   ""target"": ""mulherzinha"",
   ""target_type"": ""protected_group"",
@@ -112,29 +112,29 @@ id,text,gold,provider,model,quantization,prompt_version,raw_response,analysis_js
   ""decision"": ""hate""
 }","{""target"":""bandida"",""target_type"":""individual"",""attack"":""insult"",""evidence"":""Porque é uma bandida"",""context"":""ambiguous"",""decision"":""hate""}",hate,bandida,individual,insult,Porque é uma bandida,ambiguous,true,true,true,true,true,true,
 15,Mentem e roubam..... Não vai mais mamar.....,hate,ollama,qwen2.5:3b-instruct-q4_K_M,none,ptbr-hate-v1,"{
-  ""target"": ""nenhuma"",
+  ""target"": ""nenhum"",
   ""target_type"": ""none"",
   ""attack"": ""none"",
   ""evidence"": ""Mentem e roubam..... Não vai mais mamar....."",
   ""context"": ""ambiguous"",
   ""decision"": ""non_hate""
-}","{""target"":""nenhuma"",""target_type"":""none"",""attack"":""none"",""evidence"":""Mentem e roubam..... Não vai mais mamar....."",""context"":""ambiguous"",""decision"":""non_hate""}",non_hate,nenhuma,none,none,Mentem e roubam..... Não vai mais mamar.....,ambiguous,true,true,true,true,true,true,
+}","{""target"":""nenhum"",""target_type"":""none"",""attack"":""none"",""evidence"":""Mentem e roubam..... Não vai mais mamar....."",""context"":""ambiguous"",""decision"":""non_hate""}",non_hate,nenhum,none,none,Mentem e roubam..... Não vai mais mamar.....,ambiguous,true,true,true,true,true,true,
 16,Tudo igual. Só pensam no próprio rabo,hate,ollama,qwen2.5:3b-instruct-q4_K_M,none,ptbr-hate-v1,"{
-  ""target"": ""pessoas"",
+  ""target"": ""nenhum"",
   ""target_type"": ""none"",
   ""attack"": ""none"",
   ""evidence"": ""Tudo igual. Só pensam no próprio rabo"",
   ""context"": ""ambiguous"",
   ""decision"": ""non_hate""
-}","{""target"":""pessoas"",""target_type"":""none"",""attack"":""none"",""evidence"":""Tudo igual. Só pensam no próprio rabo"",""context"":""ambiguous"",""decision"":""non_hate""}",non_hate,pessoas,none,none,Tudo igual. Só pensam no próprio rabo,ambiguous,true,true,true,true,true,true,
+}","{""target"":""nenhum"",""target_type"":""none"",""attack"":""none"",""evidence"":""Tudo igual. Só pensam no próprio rabo"",""context"":""ambiguous"",""decision"":""non_hate""}",non_hate,nenhum,none,none,Tudo igual. Só pensam no próprio rabo,ambiguous,true,true,true,true,true,true,
 17,Plano da esquerda foi é e será sempre críticar não nunca teve um plano de governo único plano era como roubar .,hate,ollama,qwen2.5:3b-instruct-q4_K_M,none,ptbr-hate-v1,"{
   ""target"": ""esquerda"",
   ""target_type"": ""protected_group"",
-  ""attack"": ""threat"",
+  ""attack"": ""insult"",
   ""evidence"": ""Plano da esquerda foi é e será sempre críticar não nunca teve um plano de governo único plano era como roubar ."",
   ""context"": ""ambiguous"",
   ""decision"": ""hate""
-}","{""target"":""esquerda"",""target_type"":""protected_group"",""attack"":""threat"",""evidence"":""Plano da esquerda foi é e será sempre críticar não nunca teve um plano de governo único plano era como roubar ."",""context"":""ambiguous"",""decision"":""hate""}",hate,esquerda,protected_group,threat,Plano da esquerda foi é e será sempre críticar não nunca teve um plano de governo único plano era como roubar .,ambiguous,true,true,true,true,true,true,
+}","{""target"":""esquerda"",""target_type"":""protected_group"",""attack"":""insult"",""evidence"":""Plano da esquerda foi é e será sempre críticar não nunca teve um plano de governo único plano era como roubar ."",""context"":""ambiguous"",""decision"":""hate""}",hate,esquerda,protected_group,insult,Plano da esquerda foi é e será sempre críticar não nunca teve um plano de governo único plano era como roubar .,ambiguous,true,true,true,true,true,true,
 18,"Guarde sua ""pena"" ...nos da ânsia de vômito",hate,ollama,qwen2.5:3b-instruct-q4_K_M,none,ptbr-hate-v1,"{
   ""target"": """",
   ""target_type"": ""none"",
@@ -144,18 +144,18 @@ id,text,gold,provider,model,quantization,prompt_version,raw_response,analysis_js
   ""decision"": ""non_hate""
 }","{""target"":"""",""target_type"":""none"",""attack"":""none"",""evidence"":""Guarde sua \""pena\"" ...nos da ânsia de vômito"",""context"":""ambiguous"",""decision"":""non_hate""}",non_hate,,none,none,"Guarde sua ""pena"" ...nos da ânsia de vômito",ambiguous,true,true,true,true,true,true,
 19,Quem não têm caráter é contra o presidente Bolsonaro,hate,ollama,qwen2.5:3b-instruct-q4_K_M,none,ptbr-hate-v1,"{
-  ""target"": ""presidente Bolsonaro"",
+  ""target"": ""Bolsonaro"",
   ""target_type"": ""individual"",
   ""attack"": ""insult"",
   ""evidence"": ""Quem não têm caráter é contra o presidente Bolsonaro"",
-  ""context"": ""other"",
+  ""context"": ""ambiguous"",
   ""decision"": ""hate""
-}","{""target"":""presidente Bolsonaro"",""target_type"":""individual"",""attack"":""insult"",""evidence"":""Quem não têm caráter é contra o presidente Bolsonaro"",""context"":""other"",""decision"":""hate""}",hate,presidente Bolsonaro,individual,insult,Quem não têm caráter é contra o presidente Bolsonaro,other,true,true,true,true,true,true,
+}","{""target"":""Bolsonaro"",""target_type"":""individual"",""attack"":""insult"",""evidence"":""Quem não têm caráter é contra o presidente Bolsonaro"",""context"":""ambiguous"",""decision"":""hate""}",hate,Bolsonaro,individual,insult,Quem não têm caráter é contra o presidente Bolsonaro,ambiguous,true,true,true,true,true,true,
 20,O problema dela é que a tetinha secou,hate,ollama,qwen2.5:3b-instruct-q4_K_M,none,ptbr-hate-v1,"{
   ""target"": ""tetinha"",
   ""target_type"": ""individual"",
-  ""attack"": ""insult"",
+  ""attack"": ""none"",
   ""evidence"": ""O problema dela é que a tetinha secou"",
   ""context"": ""ambiguous"",
   ""decision"": ""non_hate""
-}","{""target"":""tetinha"",""target_type"":""individual"",""attack"":""insult"",""evidence"":""O problema dela é que a tetinha secou"",""context"":""ambiguous"",""decision"":""non_hate""}",non_hate,tetinha,individual,insult,O problema dela é que a tetinha secou,ambiguous,true,true,true,true,true,true,
+}","{""target"":""tetinha"",""target_type"":""individual"",""attack"":""none"",""evidence"":""O problema dela é que a tetinha secou"",""context"":""ambiguous"",""decision"":""non_hate""}",non_hate,tetinha,individual,none,O problema dela é que a tetinha secou,ambiguous,true,true,true,true,true,true,

@@ -6,13 +6,13 @@ import argparse
 import csv
 import json
 import os
-import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Protocol
 
 import pandas as pd
 from dotenv import load_dotenv
+from tqdm.auto import tqdm
 
 from schemas import HateSpeechAnalysis
 from verifiers import VerificationResult, verify_output
@@ -332,6 +332,12 @@ def read_examples(path: Path, limit: int | None = None) -> Iterator[dict[str, st
             yield {"id": example_id, "text": text, "label": label}
 
 
+def _example_count(path: Path, limit: int | None = None) -> int:
+    with path.open(encoding="utf-8", newline="") as stream:
+        total = sum(1 for _ in csv.DictReader(stream))
+    return total if limit is None else min(total, max(limit, 0))
+
+
 def _bool(value: bool) -> str:
     return str(value).lower()
 
@@ -394,14 +400,20 @@ def run_classification(
     output_path: Path,
     backend: ClassifierBackend,
     limit: int | None = None,
-    return_df: bool = False,
-) -> tuple[int, int] | tuple[int, int, pd.DataFrame]:
-    """Process a dataset and optionally include the resulting DataFrame in the return."""
+) -> pd.DataFrame:
+    """Process a dataset and return the enriched predictions as a DataFrame."""
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, str]] = []
     failed = 0
-    for example in read_examples(input_path, limit=limit):
+    examples = tqdm(
+        read_examples(input_path, limit=limit),
+        total=_example_count(input_path, limit=limit),
+        desc="Classificando",
+        unit="texto",
+        dynamic_ncols=True,
+    )
+    for example in examples:
         error = ""
         raw_response = ""
         try:
@@ -424,17 +436,15 @@ def run_classification(
                 error,
             )
         )
-        print(
-            f"[{len(rows)}] id={example['id']} valid_schema={verification.valid_schema}",
-            file=sys.stderr,
+        examples.set_postfix(
+            id=example["id"],
+            schema="ok" if verification.valid_schema else "inválido",
+            falhas=failed,
         )
 
     results = pd.DataFrame.from_records(rows, columns=OUTPUT_FIELDS)
     results.to_csv(output_path, index=False, encoding="utf-8")
-
-    if return_df:
-        return len(results), failed, results
-    return len(results), failed
+    return results
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -474,8 +484,9 @@ def main() -> None:
         model=args.model,
         quantization=args.quantization,
     )
-    processed, failed = run_classification(args.input, args.output, backend, args.limit)
-    print(f"Concluído: {processed} textos; {failed} falhas; saída em {args.output}")
+    results = run_classification(args.input, args.output, backend, args.limit)
+    failed = int(results["error"].ne("").sum())
+    print(f"Concluído: {len(results)} textos; {failed} falhas; saída em {args.output}")
 
 
 if __name__ == "__main__":

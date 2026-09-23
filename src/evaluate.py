@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
+from sklearn.metrics import accuracy_score, classification_report
 
 LABELS = ("hate", "non_hate")
 VERIFIER_COLUMNS = (
@@ -20,93 +20,78 @@ VERIFIER_COLUMNS = (
 )
 
 
-def parse_bool(value: str, column: str) -> bool:
-    normalized = value.strip().lower()
-    if normalized == "true":
-        return True
-    if normalized == "false":
-        return False
-    raise ValueError(f"Valor booleano inválido em {column}: {value!r}")
-
-
-def _classification_metrics(rows: list[Mapping[str, str]]) -> dict[str, Any]:
-    total = len(rows)
-    correct = sum(row["gold"] == row["pred"] for row in rows)
-    per_class: dict[str, dict[str, float | int]] = {}
-
-    for label in LABELS:
-        true_positive = sum(row["gold"] == label and row["pred"] == label for row in rows)
-        false_positive = sum(row["gold"] != label and row["pred"] == label for row in rows)
-        false_negative = sum(row["gold"] == label and row["pred"] != label for row in rows)
-        precision = (
-            true_positive / (true_positive + false_positive)
-            if true_positive + false_positive
-            else 0.0
-        )
-        recall = (
-            true_positive / (true_positive + false_negative)
-            if true_positive + false_negative
-            else 0.0
-        )
-        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-        per_class[label] = {
-            "precision": precision,
-            "recall": recall,
-            "f1": f1,
-            "support": sum(row["gold"] == label for row in rows),
-        }
-
-    return {
-        "accuracy": correct / total,
-        "macro_f1": sum(float(per_class[label]["f1"]) for label in LABELS) / len(LABELS),
-        "per_class": per_class,
-    }
-
-
-def evaluate_rows(rows: Iterable[Mapping[str, str]]) -> dict[str, Any]:
-    materialized = list(rows)
-    if not materialized:
-        raise ValueError("O CSV de predições não contém linhas.")
-
-    for index, row in enumerate(materialized, start=2):
-        missing = {"gold", "pred", *VERIFIER_COLUMNS} - set(row)
-        if missing:
-            raise ValueError(f"Linha {index}: colunas ausentes: {', '.join(sorted(missing))}")
-        if row["gold"] not in LABELS:
-            raise ValueError(f"Linha {index}: gold inválido: {row['gold']!r}")
-
-    checks = {
-        column: [parse_bool(row[column], column) for row in materialized]
-        for column in VERIFIER_COLUMNS
-    }
-    total = len(materialized)
-    satisfied = sum(sum(values) for values in checks.values())
-    evaluated = total * len(VERIFIER_COLUMNS)
-    all_pass = sum(
-        all(checks[column][index] for column in VERIFIER_COLUMNS) for index in range(total)
+def _classification_metrics(predictions: pd.DataFrame) -> dict[str, Any]:
+    gold = predictions["gold"].astype("string")
+    predicted = predictions["pred"].astype("string").fillna("")
+    report = classification_report(
+        gold,
+        predicted,
+        labels=LABELS,
+        output_dict=True,
+        zero_division=0,
     )
 
     return {
-        "n_examples": total,
-        "classification": _classification_metrics(materialized),
-        "verification": {
-            "valid_output_rate": sum(checks["valid_schema"]) / total,
-            "constraint_satisfaction_rate": {
-                column: sum(values) / total for column, values in checks.items()
-            },
-            "global_constraint_satisfaction_rate": satisfied / evaluated,
-            "all_constraints_pass_rate": all_pass / total,
+        "accuracy": float(accuracy_score(gold, predicted)),
+        "macro_f1": float(report["macro avg"]["f1-score"]),
+        "per_class": {
+            label: {
+                "precision": float(report[label]["precision"]),
+                "recall": float(report[label]["recall"]),
+                "f1": float(report[label]["f1-score"]),
+                "support": int(report[label]["support"]),
+            }
+            for label in LABELS
         },
     }
 
 
-def evaluate_file(input_path: Path) -> dict[str, Any]:
-    try:
-        predictions = pd.read_csv(input_path, dtype=str, keep_default_na=False)
-    except pd.errors.EmptyDataError as exc:
-        raise ValueError("O CSV de predições não contém linhas.") from exc
+def _boolean_series(series: pd.Series, column: str) -> pd.Series:
+    normalized = series.astype("string").str.strip().str.lower()
+    invalid = normalized.isna() | ~normalized.isin(("true", "false"))
+    if invalid.any():
+        position = int(invalid.to_numpy().nonzero()[0][0])
+        index = series.index[position]
+        raise ValueError(
+            f"Valor booleano inválido em {column}, índice {index!r}: {series.iloc[position]!r}"
+        )
+    return normalized.eq("true")
 
-    return evaluate_rows(predictions.to_dict(orient="records"))
+
+def evaluate_df(predictions: pd.DataFrame) -> dict[str, Any]:
+    """Evaluate classification and verifier columns from an in-memory DataFrame."""
+
+    if predictions.empty:
+        raise ValueError("O DataFrame de predições não contém linhas.")
+
+    required = {"gold", "pred", *VERIFIER_COLUMNS}
+    missing = required - set(predictions.columns)
+    if missing:
+        raise ValueError(f"Colunas ausentes: {', '.join(sorted(missing))}")
+
+    invalid_gold = ~predictions["gold"].isin(LABELS)
+    if invalid_gold.any():
+        position = int(invalid_gold.to_numpy().nonzero()[0][0])
+        index = predictions.index[position]
+        value = predictions["gold"].iloc[position]
+        raise ValueError(f"Gold inválido no índice {index!r}: {value!r}")
+
+    checks = predictions.loc[:, list(VERIFIER_COLUMNS)].copy()
+    for column in VERIFIER_COLUMNS:
+        checks[column] = _boolean_series(checks[column], column)
+
+    return {
+        "n_examples": int(len(predictions)),
+        "classification": _classification_metrics(predictions),
+        "verification": {
+            "valid_output_rate": float(checks["valid_schema"].mean()),
+            "constraint_satisfaction_rate": {
+                column: float(checks[column].mean()) for column in VERIFIER_COLUMNS
+            },
+            "global_constraint_satisfaction_rate": float(checks.to_numpy().mean()),
+            "all_constraints_pass_rate": float(checks.all(axis="columns").mean()),
+        },
+    }
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -123,7 +108,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_parser().parse_args()
     output_path = args.output or args.input.with_suffix(".metrics.json")
-    metrics = evaluate_file(args.input)
+    try:
+        predictions = pd.read_csv(args.input, dtype=str, keep_default_na=False)
+    except pd.errors.EmptyDataError as exc:
+        raise ValueError("O CSV de predições não contém linhas.") from exc
+    metrics = evaluate_df(predictions)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     rendered = json.dumps(metrics, ensure_ascii=False, indent=2)
     output_path.write_text(f"{rendered}\n", encoding="utf-8")

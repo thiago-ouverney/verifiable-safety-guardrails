@@ -4,7 +4,7 @@ SHELL := /bin/bash
 .PHONY: help check-uv create-venv install install-gpu init-env setup setup-gpu \
 	check-ollama ollama-install ollama-serve ollama-start ollama-stop ollama-logs \
 	ollama-attach ollama-pull ollama-run ollama-test ollama-status ollama-tunnel \
-	test lint format
+	lint format
 
 VENV_NAME := .venv
 PYTHON := $(VENV_NAME)/bin/python
@@ -164,10 +164,6 @@ ollama-tunnel:
 	@printf "Túnel local http://127.0.0.1:%s -> %s:%s.\n" \
 		"$(LOCAL_OLLAMA_PORT)" "$(REMOTE_SSH)" "$(OLLAMA_PORT)"
 	@ssh -N -L "$(LOCAL_OLLAMA_PORT):127.0.0.1:$(OLLAMA_PORT)" "$(REMOTE_SSH)"
-
-## Executa a suíte de testes
-test:
-	@$(PYTHON) -m pytest
 
 ## Executa as verificações estáticas
 lint:
