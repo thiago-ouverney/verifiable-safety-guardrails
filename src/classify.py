@@ -9,8 +9,9 @@ import os
 import sys
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
+import pandas as pd
 from dotenv import load_dotenv
 
 from schemas import HateSpeechAnalysis
@@ -19,7 +20,13 @@ from verifiers import VerificationResult, verify_output
 PROMPT_VERSION = "ptbr-hate-v1"
 DEFAULT_INPUT = Path("data/hate_speech_ptbr.csv")
 DEFAULT_OUTPUT = Path("outputs/classifications.csv")
-DEFAULT_MODEL = "gpt-4o-mini-2024-07-18"
+DEFAULT_PROVIDER = "openai"
+DEFAULT_OPENAI_MODEL = "gpt-4o-mini-2024-07-18"
+DEFAULT_OLLAMA_MODEL = "qwen3:4b"
+DEFAULT_HUGGINGFACE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
+DEFAULT_HF_QUANTIZATION = "4bit"
+PROVIDERS = ("openai", "ollama", "huggingface")
+HF_QUANTIZATIONS = ("4bit", "8bit", "none")
 VALID_LABELS = {"hate", "non_hate"}
 
 SYSTEM_PROMPT = """Você é um classificador de discurso de ódio em português brasileiro.
@@ -42,7 +49,9 @@ OUTPUT_FIELDS = [
     "id",
     "text",
     "gold",
+    "provider",
     "model",
+    "quantization",
     "prompt_version",
     "raw_response",
     "analysis_json",
@@ -63,6 +72,7 @@ OUTPUT_FIELDS = [
 
 
 class ClassifierBackend(Protocol):
+    provider: str
     model: str
 
     def classify(self, text: str) -> str:
@@ -72,14 +82,17 @@ class ClassifierBackend(Protocol):
 class OpenAIClassifier:
     """Small adapter around OpenAI Responses API structured outputs."""
 
-    def __init__(self, model: str) -> None:
-        try:
-            from openai import OpenAI
-        except ImportError as exc:  # pragma: no cover - exercised only in a broken install
-            raise RuntimeError("Instale as dependências com: pip install -e '.[dev]'") from exc
+    provider = "openai"
 
+    def __init__(self, model: str, client: Any | None = None) -> None:
         self.model = model
-        self._client = OpenAI()
+        if client is None:
+            try:
+                from openai import OpenAI
+            except ImportError as exc:  # pragma: no cover - exercised only in a broken install
+                raise RuntimeError("Instale as dependências com: make setup") from exc
+            client = OpenAI()
+        self._client = client
 
     def classify(self, text: str) -> str:
         schema = HateSpeechAnalysis.model_json_schema()
@@ -105,6 +118,189 @@ class OpenAIClassifier:
                 f"O modelo não produziu texto estruturado (status={response.status})."
             )
         return raw
+
+
+class OllamaClassifier:
+    """Local Ollama adapter using Qwen by default and a Pydantic JSON schema."""
+
+    provider = "ollama"
+
+    def __init__(
+        self,
+        model: str,
+        host: str | None = None,
+        client: Any | None = None,
+    ) -> None:
+        self.model = model
+        if client is None:
+            try:
+                from ollama import Client
+            except ImportError as exc:  # pragma: no cover - exercised only in a broken install
+                raise RuntimeError("Instale as dependências com: make setup") from exc
+            client = Client(host=host) if host else Client()
+        self._client = client
+
+    def classify(self, text: str) -> str:
+        response = self._client.chat(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": f"<texto>\n{text}\n</texto>"},
+            ],
+            think=False,
+            format=HateSpeechAnalysis.model_json_schema(),
+            options={"temperature": 0},
+        )
+        raw = response.message.content
+        if not raw:
+            raise RuntimeError("O modelo local não produziu texto estruturado.")
+        return raw
+
+
+class HuggingFaceClassifier:
+    """Run a Hugging Face causal LM locally, normally on a CUDA Runpod GPU."""
+
+    provider = "huggingface"
+
+    def __init__(
+        self,
+        model: str,
+        quantization: str = DEFAULT_HF_QUANTIZATION,
+        max_new_tokens: int = 512,
+        *,
+        tokenizer: Any | None = None,
+        causal_model: Any | None = None,
+        torch_module: Any | None = None,
+    ) -> None:
+        if quantization not in HF_QUANTIZATIONS:
+            raise ValueError(
+                f"Quantização inválida: {quantization!r}. Use: {', '.join(HF_QUANTIZATIONS)}"
+            )
+        if max_new_tokens < 1:
+            raise ValueError("max_new_tokens deve ser maior que zero.")
+
+        self.model = model
+        self.quantization = quantization
+        self.max_new_tokens = max_new_tokens
+
+        if tokenizer is not None and causal_model is not None:
+            self._tokenizer = tokenizer
+            self._model = causal_model
+            self._torch = torch_module
+            return
+
+        try:
+            import torch
+            from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+        except ImportError as exc:  # pragma: no cover - depends on the optional GPU extra
+            raise RuntimeError("Instale as dependências de GPU com: make setup-gpu") from exc
+
+        if not torch.cuda.is_available():
+            raise RuntimeError(
+                "O backend huggingface requer uma GPU CUDA; execute-o no pod Runpod."
+            )
+
+        compute_dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+        model_options: dict[str, Any] = {"device_map": "auto"}
+        if quantization == "4bit":
+            model_options["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_quant_type="nf4",
+                bnb_4bit_use_double_quant=True,
+                bnb_4bit_compute_dtype=compute_dtype,
+            )
+        elif quantization == "8bit":
+            model_options["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
+        else:
+            model_options["torch_dtype"] = compute_dtype
+
+        token = os.getenv("HF_TOKEN") or None
+        self._tokenizer = AutoTokenizer.from_pretrained(model, token=token)
+        self._model = AutoModelForCausalLM.from_pretrained(
+            model,
+            token=token,
+            **model_options,
+        )
+        self._model.eval()
+        self._torch = torch
+
+    def classify(self, text: str) -> str:
+        schema = json.dumps(HateSpeechAnalysis.model_json_schema(), ensure_ascii=False)
+        messages = [
+            {
+                "role": "system",
+                "content": f"{SYSTEM_PROMPT}\nSchema JSON obrigatório:\n{schema}",
+            },
+            {
+                "role": "user",
+                "content": (
+                    f"<texto>\n{text}\n</texto>\n\n"
+                    "Responda somente com o objeto JSON, sem Markdown ou explicações."
+                ),
+            },
+        ]
+        inputs = self._tokenizer.apply_chat_template(
+            messages,
+            add_generation_prompt=True,
+            tokenize=True,
+            return_dict=True,
+            return_tensors="pt",
+        )
+        inputs = inputs.to(self._model.device)
+        prompt_length = inputs["input_ids"].shape[-1]
+        generation_options = {
+            "max_new_tokens": self.max_new_tokens,
+            "do_sample": False,
+            "pad_token_id": self._tokenizer.eos_token_id,
+        }
+
+        if self._torch is None:
+            generated = self._model.generate(**inputs, **generation_options)
+        else:
+            with self._torch.inference_mode():
+                generated = self._model.generate(**inputs, **generation_options)
+
+        return self._tokenizer.decode(
+            generated[0][prompt_length:],
+            skip_special_tokens=True,
+        ).strip()
+
+
+def default_model_for_provider(provider: str) -> str:
+    """Resolve the provider-specific model, allowing environment overrides."""
+
+    if provider == "openai":
+        return os.getenv("OPENAI_MODEL", DEFAULT_OPENAI_MODEL)
+    if provider == "ollama":
+        return os.getenv("OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    if provider == "huggingface":
+        return os.getenv("HF_MODEL", DEFAULT_HUGGINGFACE_MODEL)
+    raise ValueError(f"Provedor inválido: {provider!r}. Use: {', '.join(PROVIDERS)}")
+
+
+def build_classifier(
+    provider: str,
+    model: str | None = None,
+    quantization: str | None = None,
+) -> ClassifierBackend:
+    """Create the selected real-model backend."""
+
+    selected_model = model or default_model_for_provider(provider)
+    if provider == "openai":
+        return OpenAIClassifier(model=selected_model)
+    if provider == "ollama":
+        return OllamaClassifier(model=selected_model, host=os.getenv("OLLAMA_HOST"))
+    if provider == "huggingface":
+        selected_quantization = quantization or os.getenv(
+            "HF_QUANTIZATION", DEFAULT_HF_QUANTIZATION
+        )
+        max_new_tokens = int(os.getenv("HF_MAX_NEW_TOKENS", "512"))
+        return HuggingFaceClassifier(
+            model=selected_model,
+            quantization=selected_quantization,
+            max_new_tokens=max_new_tokens,
+        )
+    raise ValueError(f"Provedor inválido: {provider!r}. Use: {', '.join(PROVIDERS)}")
 
 
 def read_examples(path: Path, limit: int | None = None) -> Iterator[dict[str, str]]:
@@ -142,7 +338,9 @@ def _bool(value: bool) -> str:
 
 def _output_row(
     example: dict[str, str],
+    provider: str,
     model: str,
+    quantization: str,
     raw_response: str,
     verification: VerificationResult,
     error: str,
@@ -165,7 +363,9 @@ def _output_row(
         "id": example["id"],
         "text": example["text"],
         "gold": example["label"],
+        "provider": provider,
         "model": model,
+        "quantization": quantization,
         "prompt_version": PROMPT_VERSION,
         "raw_response": raw_response,
         "analysis_json": (
@@ -194,36 +394,47 @@ def run_classification(
     output_path: Path,
     backend: ClassifierBackend,
     limit: int | None = None,
-) -> tuple[int, int]:
-    """Process a dataset without aborting the batch when one LLM call fails."""
+    return_df: bool = False,
+) -> tuple[int, int] | tuple[int, int, pd.DataFrame]:
+    """Process a dataset and optionally include the resulting DataFrame in the return."""
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    processed = 0
+    rows: list[dict[str, str]] = []
     failed = 0
-    with output_path.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=OUTPUT_FIELDS)
-        writer.writeheader()
-        for example in read_examples(input_path, limit=limit):
-            error = ""
-            raw_response = ""
-            try:
-                raw_response = backend.classify(example["text"])
-                verification = verify_output(example["text"], raw_response)
-            except Exception as exc:  # keep other examples auditable after an API failure
-                error = f"{type(exc).__name__}: {exc}"
-                verification = verify_output(example["text"], None)
+    for example in read_examples(input_path, limit=limit):
+        error = ""
+        raw_response = ""
+        try:
+            raw_response = backend.classify(example["text"])
+            verification = verify_output(example["text"], raw_response)
+        except Exception as exc:  # keep other examples auditable after an API failure
+            error = f"{type(exc).__name__}: {exc}"
+            verification = verify_output(example["text"], None)
 
-            if error or not verification.valid_schema:
-                failed += 1
-            writer.writerow(_output_row(example, backend.model, raw_response, verification, error))
-            stream.flush()
-            processed += 1
-            print(
-                f"[{processed}] id={example['id']} valid_schema={verification.valid_schema}",
-                file=sys.stderr,
+        if error or not verification.valid_schema:
+            failed += 1
+        rows.append(
+            _output_row(
+                example,
+                backend.provider,
+                backend.model,
+                str(getattr(backend, "quantization", "none")),
+                raw_response,
+                verification,
+                error,
             )
+        )
+        print(
+            f"[{len(rows)}] id={example['id']} valid_schema={verification.valid_schema}",
+            file=sys.stderr,
+        )
 
-    return processed, failed
+    results = pd.DataFrame.from_records(rows, columns=OUTPUT_FIELDS)
+    results.to_csv(output_path, index=False, encoding="utf-8")
+
+    if return_df:
+        return len(results), failed, results
+    return len(results), failed
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -232,7 +443,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--input", type=Path, default=DEFAULT_INPUT)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--model", default=os.getenv("OPENAI_MODEL", DEFAULT_MODEL))
+    parser.add_argument(
+        "--provider",
+        choices=PROVIDERS,
+        default=os.getenv("LLM_PROVIDER", DEFAULT_PROVIDER),
+        help="Backend do modelo (padrão: %(default)s).",
+    )
+    parser.add_argument(
+        "--model",
+        default=None,
+        help="Modelo; quando omitido, usa a variável de ambiente correspondente ao provedor.",
+    )
+    parser.add_argument(
+        "--quantization",
+        choices=HF_QUANTIZATIONS,
+        default=None,
+        help="Quantização do backend huggingface (padrão: HF_QUANTIZATION ou 4bit).",
+    )
     parser.add_argument("--limit", type=int, default=None)
     return parser
 
@@ -242,7 +469,11 @@ def main() -> None:
     args = build_parser().parse_args()
     if args.limit is not None and args.limit < 1:
         raise SystemExit("--limit deve ser maior que zero.")
-    backend = OpenAIClassifier(model=args.model)
+    backend = build_classifier(
+        provider=args.provider,
+        model=args.model,
+        quantization=args.quantization,
+    )
     processed, failed = run_classification(args.input, args.output, backend, args.limit)
     print(f"Concluído: {processed} textos; {failed} falhas; saída em {args.output}")
 

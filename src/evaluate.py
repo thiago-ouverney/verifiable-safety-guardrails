@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
+
+import pandas as pd
 
 LABELS = ("hate", "non_hate")
 VERIFIER_COLUMNS = (
@@ -100,8 +101,12 @@ def evaluate_rows(rows: Iterable[Mapping[str, str]]) -> dict[str, Any]:
 
 
 def evaluate_file(input_path: Path) -> dict[str, Any]:
-    with input_path.open(encoding="utf-8", newline="") as stream:
-        return evaluate_rows(csv.DictReader(stream))
+    try:
+        predictions = pd.read_csv(input_path, dtype=str, keep_default_na=False)
+    except pd.errors.EmptyDataError as exc:
+        raise ValueError("O CSV de predições não contém linhas.") from exc
+
+    return evaluate_rows(predictions.to_dict(orient="records"))
 
 
 def build_parser() -> argparse.ArgumentParser:
