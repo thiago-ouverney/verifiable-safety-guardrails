@@ -14,11 +14,16 @@ texto em PT-BR -> julgamento semântico do LLM -> saída JSON estruturada
 Esta versão não implementa treinamento, SFT, RLHF, DPO ou RLVR. Ela mede a decisão
 do modelo e, separadamente, propriedades objetivas da estrutura produzida.
 
+A síntese acadêmica, os conceitos e o plano de experimentos estão em
+[docs/estudo-orientado/](docs/estudo-orientado/README.md).
+
 ## Estrutura
 
 ```text
 .
+├── Makefile                    # setup e comandos de desenvolvimento
 ├── data/hate_speech_ptbr.csv  # amostra sintética mínima
+├── notebooks/                 # teste interativo offline e via API
 ├── outputs/                   # artefatos locais (ignorados pelo Git)
 ├── src/
 │   ├── classify.py            # chamada ao LLM e geração do CSV enriquecido
@@ -30,34 +35,87 @@ do modelo e, separadamente, propriedades objetivas da estrutura produzida.
 
 ## Instalação
 
-Requer Python 3.10 ou superior.
+Requer Python 3.10 ou superior, `make` e `uv`.
 
 ```bash
-python -m venv .venv
-.venv/bin/python -m pip install -e '.[dev]'
-cp .env.example .env
+make setup
+source .venv/bin/activate
 ```
 
-Preencha `OPENAI_API_KEY` em `.env`. O baseline usa por padrão o snapshot
-`gpt-4o-mini-2024-07-18`, evitando que uma troca silenciosa de alias altere o
-experimento. O modelo pode ser alterado por `OPENAI_MODEL` ou por `--model`; o
-valor usado em cada execução é gravado no CSV de saída.
+O setup cria a `.venv`, sincroniza as dependências usando `uv.lock` e copia
+`.env.example` para `.env` somente quando o arquivo ainda não existe. Use
+`make help` para listar os demais comandos de desenvolvimento.
+
+O classificador aceita três provedores:
+
+- `openai`: usa GPT pela API e exige `OPENAI_API_KEY`;
+- `ollama`: usa um modelo local, sem chave e sem custo por chamada;
+- `huggingface`: carrega um checkpoint do Hub diretamente em uma GPU CUDA, com
+  quantização bitsandbytes em 4 ou 8 bits.
+
+O GPT padrão é o snapshot `gpt-4o-mini-2024-07-18`, evitando que uma troca
+silenciosa de alias altere o experimento. Para a opção local, instale o
+[Ollama](https://ollama.com/download) e baixe o Qwen uma vez:
+
+```bash
+ollama pull qwen3:4b
+```
+
+Os padrões podem ser configurados no `.env` com `LLM_PROVIDER`, `OPENAI_MODEL`,
+`OLLAMA_MODEL`, `HF_MODEL` e `HF_QUANTIZATION`. A CLI também aceita
+`--provider`, `--model` e `--quantization`; o provedor, o modelo e a quantização
+efetivamente usados são gravados no CSV de saída.
+
+### GPU remota no Runpod
+
+Para executar um checkpoint quantizado do Hugging Face em uma GPU remota, siga
+o passo a passo de [Runpod com GPU via SSH](docs/runpod-ssh.md). Ele cobre chave
+SSH, volume persistente, Remote SSH, instalação do extra `gpu` e execução do
+notebook. No pod, prepare o ambiente com:
+
+```bash
+make setup-gpu
+```
+
+### Ollama em servidor remoto
+
+Para executar um Qwen quantizado no Ollama de um servidor compartilhado e
+conectar um notebook local por túnel SSH — ou executar o kernel no próprio
+servidor — siga o guia [Ollama remoto com notebook](docs/ollama-remote-notebook.md).
+O Makefile inclui comandos para instalação sem `sudo`, sessão persistente no
+`tmux`, download e teste do modelo, diagnóstico da GPU e criação do túnel.
 
 ## Execução
 
-Classifique a amostra com a API Responses e Structured Outputs:
+Classifique a amostra com Qwen local pelo Ollama:
 
 ```bash
 .venv/bin/vsg-classify \
+  --provider ollama \
   --input data/hate_speech_ptbr.csv \
-  --output outputs/classifications.csv
+  --output outputs/classifications-qwen.csv
+```
+
+Ou use GPT com a chave configurada no `.env`:
+
+```bash
+.venv/bin/vsg-classify \
+  --provider openai \
+  --input data/hate_speech_ptbr.csv \
+  --output outputs/classifications-gpt.csv
+```
+
+Para sobrescrever apenas o modelo do provedor escolhido:
+
+```bash
+.venv/bin/vsg-classify --provider ollama --model qwen3:4b
 ```
 
 Calcule as métricas:
 
 ```bash
 .venv/bin/vsg-evaluate \
-  --input outputs/classifications.csv \
+  --input outputs/classifications-qwen.csv \
   --output outputs/metrics.json
 ```
 
@@ -66,6 +124,22 @@ Para uma verificação rápida da instalação:
 ```bash
 .venv/bin/python -m pytest
 ```
+
+## Notebook de validação
+
+O arquivo
+[`notebooks/verifiable_safety_guardrails.example.ipynb`](notebooks/verifiable_safety_guardrails.example.ipynb)
+segue o fluxo completo em células: verifica casos isolados, executa o pipeline
+offline com respostas controladas, calcula métricas e permite habilitar uma
+execução real com Qwen local, GPT pela API ou um checkpoint quantizado do
+Hugging Face em GPU. As chamadas ao modelo ficam desativadas por padrão.
+
+Abra o notebook com o kernel `.venv/bin/python` e execute as células em ordem.
+O teste offline não exige serviços ou chaves. Para a etapa real, defina
+`PROVIDER = "ollama"`, `PROVIDER = "openai"` ou
+`PROVIDER = "huggingface"` e altere `RUN_LLM` para `True`; somente OpenAI exige
+`OPENAI_API_KEY`. Hugging Face usa `HF_TOKEN` apenas para checkpoints privados
+ou gated.
 
 ## Schema da análise
 
@@ -104,9 +178,10 @@ Todos os verificadores são funções determinísticas e não chamam outro LLM:
 Uma saída inválida no schema recebe `false` nos demais verificadores. Isso evita
 que respostas não avaliáveis inflem artificialmente as taxas de satisfação.
 
-O CSV final preserva o texto, o label humano (`gold`), a resposta bruta, a
-análise achatada, eventuais erros e o resultado de cada restrição. Assim, uma
-falha da API ou uma recusa não interrompe o lote e permanece auditável.
+O CSV final preserva o texto, o label humano (`gold`), o provedor, o modelo, a
+resposta bruta, a análise achatada, eventuais erros e o resultado de cada
+restrição. Assim, uma falha do modelo ou uma recusa não interrompe o lote e
+permanece auditável.
 
 ## Métricas
 
