@@ -10,13 +10,13 @@ from typing import Any
 import pandas as pd
 from sklearn.metrics import accuracy_score, classification_report
 
-LABELS = ("hate", "non_hate")
+LABELS = ("offensive", "non_offensive")
 VERIFIER_COLUMNS = (
     "valid_schema",
-    "evidence_in_text",
+    "evidence_consistency",
     "target_required",
-    "hate_requires_attack",
-    "non_hate_consistency",
+    "offensive_requires_attack",
+    "non_offensive_consistency",
 )
 
 

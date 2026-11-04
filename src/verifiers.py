@@ -9,19 +9,25 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from schemas import AttackType, ContextType, Decision, HateSpeechAnalysis, TargetType
+from schemas import (
+    AttackType,
+    ContextType,
+    Decision,
+    OffensiveLanguageAnalysis,
+    TargetType,
+)
 
 
 @dataclass(frozen=True)
 class VerificationResult:
     """Validated analysis plus one Boolean signal per constraint."""
 
-    analysis: HateSpeechAnalysis | None
+    analysis: OffensiveLanguageAnalysis | None
     valid_schema: bool
-    evidence_in_text: bool
+    evidence_consistency: bool
     target_required: bool
-    hate_requires_attack: bool
-    non_hate_consistency: bool
+    offensive_requires_attack: bool
+    non_offensive_consistency: bool
     schema_error: str = ""
 
     @property
@@ -29,10 +35,10 @@ class VerificationResult:
         return all(
             (
                 self.valid_schema,
-                self.evidence_in_text,
+                self.evidence_consistency,
                 self.target_required,
-                self.hate_requires_attack,
-                self.non_hate_consistency,
+                self.offensive_requires_attack,
+                self.non_offensive_consistency,
             )
         )
 
@@ -44,19 +50,21 @@ class VerificationResult:
         return values
 
 
-def _validate(raw_output: str | Mapping[str, Any] | HateSpeechAnalysis) -> HateSpeechAnalysis:
-    if isinstance(raw_output, HateSpeechAnalysis):
+def _validate(
+    raw_output: str | Mapping[str, Any] | OffensiveLanguageAnalysis,
+) -> OffensiveLanguageAnalysis:
+    if isinstance(raw_output, OffensiveLanguageAnalysis):
         return raw_output
     if isinstance(raw_output, str):
-        return HateSpeechAnalysis.model_validate_json(raw_output)
+        return OffensiveLanguageAnalysis.model_validate_json(raw_output)
     if isinstance(raw_output, Mapping):
-        return HateSpeechAnalysis.model_validate(dict(raw_output))
+        return OffensiveLanguageAnalysis.model_validate(dict(raw_output))
     raise TypeError("A saída deve ser JSON em string ou um objeto mapeável.")
 
 
 def verify_output(
     text: str,
-    raw_output: str | Mapping[str, Any] | HateSpeechAnalysis | None,
+    raw_output: str | Mapping[str, Any] | OffensiveLanguageAnalysis | None,
 ) -> VerificationResult:
     """Run every verifier, treating a schema-invalid output as unevaluable.
 
@@ -72,35 +80,38 @@ def verify_output(
         return VerificationResult(
             analysis=None,
             valid_schema=False,
-            evidence_in_text=False,
+            evidence_consistency=False,
             target_required=False,
-            hate_requires_attack=False,
-            non_hate_consistency=False,
+            offensive_requires_attack=False,
+            non_offensive_consistency=False,
             schema_error=str(exc),
         )
 
-    evidence_in_text = bool(analysis.evidence) and analysis.evidence in text
+    evidence_consistency = (
+        bool(analysis.evidence) and analysis.evidence in text
+        if analysis.decision is Decision.OFFENSIVE
+        else analysis.evidence == ""
+    )
     target_required = analysis.attack is AttackType.NONE or (
         bool(analysis.target.strip()) and analysis.target_type is not TargetType.NONE
     )
-    hate_requires_attack = (
-        analysis.decision is not Decision.HATE or analysis.attack is not AttackType.NONE
+    offensive_requires_attack = (
+        analysis.decision is not Decision.OFFENSIVE or analysis.attack is not AttackType.NONE
     )
 
-    # A direct attack against a protected group contradicts a non-hate decision.
+    # A direct attack contradicts a non-offensive decision regardless of target type.
     # Quotation, reported speech and counterspeech deliberately remain possible.
-    contradictory_non_hate = (
-        analysis.decision is Decision.NON_HATE
+    contradictory_non_offensive = (
+        analysis.decision is Decision.NON_OFFENSIVE
         and analysis.context is ContextType.DIRECT_ATTACK
         and analysis.attack is not AttackType.NONE
-        and analysis.target_type is TargetType.PROTECTED_GROUP
     )
 
     return VerificationResult(
         analysis=analysis,
         valid_schema=True,
-        evidence_in_text=evidence_in_text,
+        evidence_consistency=evidence_consistency,
         target_required=target_required,
-        hate_requires_attack=hate_requires_attack,
-        non_hate_consistency=not contradictory_non_hate,
+        offensive_requires_attack=offensive_requires_attack,
+        non_offensive_consistency=not contradictory_non_offensive,
     )

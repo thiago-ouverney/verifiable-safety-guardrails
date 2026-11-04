@@ -9,3 +9,7 @@ __pycache__/
 # Os resultados locais podem conter textos sensíveis e respostas do modelo.
 outputs/*
 !outputs/.gitkeep
+
+# Fonte local da HateBR usada pelo Notebook 1; contém texto e identificadores
+# de origem e não faz parte dos artefatos versionados desta etapa.
+/data/HateBR.csv

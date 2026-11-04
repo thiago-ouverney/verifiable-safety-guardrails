@@ -4,7 +4,8 @@
 
 Um *guard model* é um modelo que examina uma entrada, uma saída ou ambas e
 aplica uma política de segurança. Neste estudo, ele deve analisar texto em
-português brasileiro e produzir não apenas a decisão `hate` ou `non_hate`, mas
+português brasileiro e produzir não apenas a decisão `offensive` ou
+`non_offensive`, mas
 também uma justificativa estruturada: alvo, tipo de alvo, tipo de ataque,
 contexto e trecho de evidência.
 

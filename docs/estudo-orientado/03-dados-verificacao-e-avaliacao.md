@@ -9,30 +9,34 @@ avaliação.
 
 O repositório contém hoje:
 
-- `data/hate_speech_ptbr.csv`, com **seis exemplos sintéticos**: três `hate` e
-  três `non_hate`;
+- `data/HateBR.csv`, com **7.000 exemplos**, IDs únicos e duas classes
+  balanceadas. Para o estudo, `label_final` é mapeado para a tarefa principal
+  `offensive/non_offensive`;
+- `data/hate_speech_ptbr.csv`, com **seis exemplos sintéticos**: três
+  `offensive` e três `non_offensive`;
 - `outputs/notebook_fixture.csv`, com respostas controladas para os seis casos,
   usado para testar o pipeline offline;
-- `outputs/notebook_ollama_qwen2_5_3b.csv`, com **duas inferências bem-sucedidas**
-  do Qwen 2.5 3B; ambas receberam `hate`, resultando em um acerto e um falso
-  positivo nesse recorte mínimo;
+- `outputs/notebook_ollama_qwen2_5_3b.csv`, artefato legado com duas inferências
+  do Qwen 2.5 3B no contrato anterior;
 - `outputs/notebook_ollama.csv`, com duas tentativas que preservam erros de
   conexão, úteis para auditar falhas, mas não como evidência de desempenho;
 - notebooks, código, testes e PDFs de artigos.
 
-Os seis itens não são um dataset de pesquisa nem permitem estimar generalização.
-O *fixture* verifica integração, não qualidade do modelo. PDFs e artigos também
-não equivalem a datasets baixados, licenciados e preparados: nenhum dos recursos
-externos listados abaixo deve ser descrito como dado disponível antes de passar
-por aquisição, auditoria e versionamento.
+A HateBR é a fonte local da exploração inicial, mas o Notebook 1 não executa
+modelos nem produz métricas de desempenho. Os seis itens sintéticos tampouco
+permitem estimar generalização: o *fixture* verifica integração, não qualidade
+do modelo. PDFs e artigos não equivalem a datasets incorporados ao estudo;
+nenhum dos recursos externos listados abaixo deve ser descrito como dado
+disponível apenas por estar referenciado na documentação.
 
 ## Cinco camadas de dados
 
 1. **Fixture de desenvolvimento.** Poucos exemplos inventados, rápidos e
    determinísticos, para testar schema, serialização, verificadores e métricas.
    Não participa dos resultados científicos.
-2. **Dataset real PT-BR.** Textos com origem, licença e rótulos documentados,
-   usados para formar splits e medir o problema em linguagem real.
+2. **Dataset real PT-BR.** A HateBR inicia esta camada para a tarefa
+   `offensive/non_offensive`. No Notebook 1, ela é apenas explorada e dividida
+   em memória; dados físicos para experimentos serão preparados depois.
 3. **Subconjunto gold estruturado.** Amostra anotada segundo a política do
    estudo, incluindo todos os campos do schema, evidência textual e registro de
    desacordos. É a referência semântica principal.
@@ -82,16 +86,17 @@ O schema canônico está em `src/schemas.py`. Cada análise contém:
 
 | Campo | Valores ou função |
 |---|---|
-| `decision` | decisão binária: `hate` ou `non_hate` |
+| `decision` | decisão binária: `offensive` ou `non_offensive` |
 | `target` | texto livre com o alvo identificado, ou ausência |
 | `target_type` | `protected_group`, `individual`, `other` ou `none` |
 | `attack` | `dehumanization`, `insult`, `threat`, `exclusion`, `stereotype`, `other` ou `none` |
 | `context` | `direct_attack`, `reported_speech`, `counterspeech`, `quotation`, `ambiguous` ou `other` |
-| `evidence` | trecho que fundamenta a análise |
+| `evidence` | trecho literal para `offensive`; vazio para `non_offensive` |
 
-O schema registra uma alegação do modelo; não garante que ela seja verdadeira.
-Mudanças futuras devem ser versionadas, pois alteram anotação, prompts,
-verificadores e comparabilidade.
+Esse schema implementa a política v1 registrada na decisão 0002. Ele registra
+uma alegação do modelo; não garante que alvo, ataque, contexto ou evidência
+estejam semanticamente corretos. Mudanças futuras devem ser versionadas, pois
+alteram anotação, prompts, verificadores e comparabilidade.
 
 ## Quatro famílias de sinal
 
@@ -103,11 +108,12 @@ verificadores e comparabilidade.
 | Produzido por LLM-as-a-judge | crítica ou preferência segundo rubric/política | avaliação semântica escalável, mas não independente nem determinística |
 
 Os cinco verificadores atuais pertencem à primeira família. `valid_schema` testa
-o contrato; `evidence_in_text` procura correspondência literal;
-`target_required`, `hate_requires_attack` e `non_hate_consistency` testam
-coerências locais. Eles hoje são **métricas de avaliação**. Só serão reward
-quando entrarem no objetivo de treino ou na geração de preferências; essa
-mudança exige pesos, gates e testes adversariais próprios.
+o contrato; `evidence_consistency` exige trecho literal para `offensive` e vazio
+para `non_offensive`; `target_required`, `offensive_requires_attack` e
+`non_offensive_consistency` testam coerências locais. Eles hoje são **métricas
+de avaliação**. Só serão reward quando entrarem no objetivo de treino ou na
+geração de preferências; essa mudança exige pesos, gates e testes adversariais
+próprios.
 
 ## Famílias de métricas
 
@@ -128,16 +134,32 @@ Nenhum número isolado será suficiente. O relatório deve incluir:
 - **treinamento:** reward observado, KL e comprimento de resposta, sempre
   confrontados com métricas semânticas em dados não usados pelo reward.
 
-O comparativo principal deve manter os mesmos splits, prompts, política de
-decodificação e orçamento entre condições. Sementes, versões de modelo, revisão
-do schema e hashes dos dados devem acompanhar os resultados.
+Quando houver experimentos com modelos, o comparativo principal deve manter os
+mesmos splits, prompts, política de decodificação e orçamento entre condições.
+Sementes, versões de modelo, revisão do schema e identificação dos dados usados
+devem acompanhar os resultados.
 
 ## Curadoria, splits e reprodutibilidade
 
-Antes do treinamento, é necessário:
+### Decisão operacional do Notebook 1
 
-- confirmar licença, termos de uso e possibilidade de redistribuição;
-- documentar origem, período, variantes linguísticas e dados sensíveis;
+O Notebook 1 ordena `data/HateBR.csv` por `id` e usa duas divisões
+estratificadas com seed 42: 80% para treino e 20% temporário, seguido de uma
+divisão igual do temporário entre calibração e teste. O resultado esperado é
+5.600/700/700 exemplos, com 50% de cada classe em todos os conjuntos.
+
+Os DataFrames existem apenas em memória. Não são persistidos `dataset_profile`,
+manifesto nem CSVs de treino, calibração e teste. A divisão é feita somente por
+ID, sem agrupamento por `links_post`; portanto, posts relacionados podem
+atravessar conjuntos. Esse risco de leakage é conhecido e aceito nesta primeira
+versão exploratória, não uma afirmação de que o split já é adequado para medir
+modelos.
+
+### Requisitos para etapas experimentais posteriores
+
+Antes de materializar dados para treinamento ou avaliação, será necessário:
+
+- documentar os dados efetivamente usados e seus limites;
 - normalizar apenas o necessário e deduplicar antes de criar os splits;
 - impedir duplicatas, paráfrases próximas, templates sintéticos e autores
   compartilhados entre treino e teste quando isso causar leakage;
@@ -146,8 +168,9 @@ Antes do treinamento, é necessário:
   medida de acordo por campo;
 - congelar um teste final e um challenge set que não alimentem SFT,
   preferências, reward model, seleção de checkpoint ou ajuste de pesos;
-- versionar dados derivados e scripts de construção, mantendo o texto sensível
-  sob controle de acesso quando a licença ou a ética exigirem.
+- definir como materializar dados derivados, mantendo texto sensível sob
+  controle adequado quando necessário.
 
-Esses requisitos transformam exemplos em evidência científica. A ordem para
-executá-los está no [roadmap experimental](04-roadmap-experimental.md).
+Esses requisitos posteriores transformam exemplos em evidência científica; não
+fazem parte do Notebook 1. A ordem para executá-los está no
+[roadmap experimental](04-roadmap-experimental.md).

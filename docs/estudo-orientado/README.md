@@ -26,14 +26,24 @@ será robusto a *reward hacking*.
 
 ## Ordem de leitura
 
-1. [Problema e escopo](01-problema-e-escopo.md): motivação, hipótese, perguntas
+1. [Estado atual e decisões abertas](00-estado-atual.md): o que está comprovado
+   no repositório, o que ainda é proposta e os gates imediatos.
+2. [10 visões do experimento](07-visoes-experimentais.md): uma leitura rápida
+   do que já foi feito, do que falta e da evidência de cada frente.
+3. [Problema e escopo](01-problema-e-escopo.md): motivação, hipótese, perguntas
    de pesquisa e a fronteira entre verificabilidade formal e correção semântica.
-2. [Fundamentos de pós-treinamento](02-fundamentos-de-pos-treinamento.md): de SFT
+4. [Fundamentos de pós-treinamento](02-fundamentos-de-pos-treinamento.md): de SFT
    a DPO e RLVR, incluindo RLHF, PPO, divergência KL e LoRA.
-3. [Dados, verificação e avaliação](03-dados-verificacao-e-avaliacao.md): estado
+5. [Dados, verificação e avaliação](03-dados-verificacao-e-avaliacao.md): estado
    empírico real, camadas de dados, sinais e métricas.
-4. [Roadmap experimental](04-roadmap-experimental.md): checklist vivo,
+6. [Roadmap experimental](04-roadmap-experimental.md): checklist vivo,
    condições mínimas de comparação, riscos e decisões pendentes.
+7. [Etapa 4 — matemática e aplicação dos métodos de pós-treinamento](06-notebook-4-matematica-e-aplicacao.md):
+   guia para interpretar SFT, DPO, RLHF, RLVR/GRPO e LoRA/QLoRA no futuro
+   notebook de pós-treinamento.
+8. [Evidências documentais e trilha de leitura](08-evidencias-documentais-e-leituras.md):
+   vídeos assistidos, bibliografia selecionada, prioridade das leituras e
+   avaliação de aderência entre a proposta e a execução atual.
 
 ## Fontes de verdade
 
@@ -43,9 +53,13 @@ será robusto a *reward hacking*.
   baseline funciona hoje.
 - Esta pasta é a síntese conceitual e metodológica, atualizada quando o desenho
   do estudo mudar.
+- O [portal de documentação](../README.md) orienta a execução de procedimentos;
+  os [registros de experimento](../experimentos/README.md) preservam o contexto
+  reproduzível de cada rodada.
 - A matriz externa de leitura guarda fichamentos detalhados, resultados e notas
   de cada artigo; eles não são duplicados aqui.
 
 Em caso de divergência, uma afirmação sobre o sistema atual deve ser conferida
 no código e nos artefatos; uma afirmação sobre o objetivo do trabalho, na
-proposta. O roadmap distingue explicitamente o que existe do que ainda é plano.
+proposta. O documento de [estado atual](00-estado-atual.md) e o roadmap
+distinguem explicitamente o que existe do que ainda é plano.

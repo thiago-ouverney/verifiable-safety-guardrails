@@ -1,8 +1,10 @@
-"""Typed contract for the LLM's structured hate-speech analysis."""
+"""Typed contract for the LLM's structured offensive-language analysis."""
 
 from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field
+
+SCHEMA_VERSION = "ptbr-offensive-structured-v1"
 
 
 class TargetType(str, Enum):
@@ -32,11 +34,18 @@ class ContextType(str, Enum):
 
 
 class Decision(str, Enum):
-    HATE = "hate"
-    NON_HATE = "non_hate"
+    OFFENSIVE = "offensive"
+    NON_OFFENSIVE = "non_offensive"
 
 
-class HateSpeechAnalysis(BaseModel):
+class ReviewAction(str, Enum):
+    CANDIDATE_A = "candidate_a"
+    CANDIDATE_B = "candidate_b"
+    SYNTHESIZED = "synthesized"
+    UNRESOLVED = "unresolved"
+
+
+class OffensiveLanguageAnalysis(BaseModel):
     """Exact JSON object expected from a classifier."""
 
     model_config = ConfigDict(extra="forbid")
@@ -46,6 +55,26 @@ class HateSpeechAnalysis(BaseModel):
     )
     target_type: TargetType
     attack: AttackType
-    evidence: str = Field(description="Trecho contíguo copiado literalmente do texto de entrada.")
+    evidence: str = Field(
+        description=(
+            "Trecho contíguo copiado literalmente do texto quando a decisão for offensive; "
+            "string vazia quando for non_offensive."
+        )
+    )
     context: ContextType
     decision: Decision
+
+
+class QwenReview(BaseModel):
+    """Structured recommendation produced by the anonymous Qwen review pass."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    review_action: ReviewAction
+    rationale: str = Field(
+        description="Justificativa curta para auditoria humana, sem alterar o rótulo binário."
+    )
+    unresolved_fields: list[str] = Field(
+        description="Campos que o revisor não conseguiu resolver; lista vazia quando resolvido."
+    )
+    analysis: OffensiveLanguageAnalysis
