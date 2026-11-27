@@ -133,16 +133,17 @@ def _validate_common_rows(frames: Mapping[str, pd.DataFrame]) -> list[str]:
 def prepare_review_inputs(
     gpt_a_path: Path,
     gpt_b_path: Path,
-    qwen_initial_path: Path,
+    qwen_initial_path: Path | None = None,
     source_path: Path | None = None,
 ) -> pd.DataFrame:
-    """Validate three independent runs and create anonymous reviewer inputs."""
+    """Validate the two GPT runs and optionally attach legacy Qwen diagnostics."""
 
     frames = {
         "gpt_a": _read_annotation(gpt_a_path, "gpt_a"),
         "gpt_b": _read_annotation(gpt_b_path, "gpt_b"),
-        "qwen_initial": _read_annotation(qwen_initial_path, "qwen_initial"),
     }
+    if qwen_initial_path is not None:
+        frames["qwen_initial"] = _read_annotation(qwen_initial_path, "qwen_initial")
     ids = _validate_common_rows(frames)
 
     links_by_id: dict[str, str] = {}

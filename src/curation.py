@@ -344,3 +344,91 @@ def load_frozen_grouped_split(
         if sha256_file(artifact_path) != artifact["sha256"]:
             raise ValueError(f"Hash divergente no artefato congelado: {artifact_path}")
     return manifest
+
+
+def materialize_structured_splits(
+    structured_gold: pd.DataFrame,
+    assignments_path: Path,
+    output_dir: Path,
+) -> dict[str, Any]:
+    """Join reviewed gold to the frozen split and write structured datasets."""
+
+    required_gold = {"id", "text", "gold", "analysis_json"}
+    missing_gold = required_gold - set(structured_gold.columns)
+    if missing_gold:
+        raise ValueError(
+            "Gold estruturado sem colunas obrigatórias: "
+            f"{', '.join(sorted(missing_gold))}"
+        )
+    if structured_gold["id"].duplicated().any():
+        raise ValueError("Gold estruturado contém IDs duplicados")
+
+    assignments = pd.read_csv(assignments_path, dtype={"id": "string"})
+    required_assignments = {"id", "label_final", "split"}
+    missing_assignments = required_assignments - set(assignments.columns)
+    if missing_assignments:
+        raise ValueError(
+            f"{assignments_path}: colunas ausentes: "
+            f"{', '.join(sorted(missing_assignments))}"
+        )
+    if assignments["id"].duplicated().any():
+        raise ValueError("Manifesto de split contém IDs duplicados")
+    invalid_splits = set(assignments["split"].dropna().unique()) - {
+        "train",
+        "calibration",
+        "test",
+    }
+    if invalid_splits:
+        raise ValueError(f"Manifesto contém splits inválidos: {sorted(invalid_splits)}")
+
+    gold = structured_gold.copy()
+    gold["id"] = gold["id"].astype("string")
+    merged = gold.merge(
+        assignments[["id", "label_final", "split"]],
+        on="id",
+        how="left",
+        validate="one_to_one",
+    )
+    if merged["split"].isna().any():
+        missing_ids = merged.loc[merged["split"].isna(), "id"].tolist()
+        raise ValueError(f"Gold contém IDs sem split congelado: {missing_ids}")
+
+    label_by_id = {0: "non_offensive", 1: "offensive"}
+    numeric_labels = pd.to_numeric(merged["label_final"], errors="raise").astype(int)
+    if not set(numeric_labels.unique()).issubset(label_by_id):
+        raise ValueError("Manifesto contém label_final fora de {0, 1}")
+    expected_gold = numeric_labels.map(label_by_id)
+    mismatch = merged["gold"].astype(str).ne(expected_gold)
+    if mismatch.any():
+        mismatch_ids = merged.loc[mismatch, "id"].tolist()
+        raise ValueError(
+            "Gold estruturado diverge do label binário nos IDs: "
+            f"{mismatch_ids}"
+        )
+    merged["label_final"] = numeric_labels
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    artifacts: dict[str, dict[str, Any]] = {}
+    for split_name in ("train", "calibration", "test"):
+        split_frame = merged.loc[
+            merged["split"].eq(split_name),
+            ["id", "text", "label_final", "analysis_json"],
+        ].rename(columns={"label_final": "gold"})
+        split_path = output_dir / f"{split_name}_structured_v1.csv"
+        split_frame.to_csv(split_path, index=False, encoding="utf-8")
+        artifacts[split_name] = {
+            "path": str(split_path),
+            "sha256": sha256_file(split_path),
+            "rows": len(split_frame),
+            "label_counts": {
+                str(label): int(count)
+                for label, count in split_frame["gold"].value_counts().sort_index().items()
+            },
+        }
+
+    return {
+        "version": "reviewed-structured-v1",
+        "total_rows": len(merged),
+        "counts": {name: artifact["rows"] for name, artifact in artifacts.items()},
+        "artifacts": artifacts,
+    }
